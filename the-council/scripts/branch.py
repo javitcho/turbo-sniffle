@@ -159,12 +159,113 @@ def run_git(args: list[str]) -> str:
     return result.stdout.strip()
 
 
+# Expected QUESTION comments per file — verified by --verify.
+# Format: {relative_path: expected_count}
+QUESTION_CHECKS = {
+    "session-1": {
+        "council/loop.py": 5,
+    },
+    "session-2": {
+        "council/loop.py": 5,
+        "council/trace.py": 3,
+    },
+}
+
+# Expected stripped TODO blocks per file per session.
+TODO_CHECKS = {
+    "session-1": {
+        "council/agents/councillor.py": {"councillor_skill_loader", "councillor_system_prompt", "councillor_output_validator"},
+    },
+    "session-2": {
+        "council/agents/councillor.py": {"councillor_skill_loader", "councillor_system_prompt", "councillor_output_validator"},
+        "council/agents/coordinator.py": {"coordinator_input_validator", "coordinator_aggregation", "coordinator_output_parser", "coordinator_routing", "coordinator_token_budget"},
+    },
+}
+
+_QUESTION_RE = re.compile(r"# ── QUESTION \d+:")
+_TODO_COMMENT_RE = re.compile(r"# TODO \((?:implement|fill in)\):")
+
+
+def _git_path(rel_path: str) -> str:
+    """Prefix rel_path (relative to REPO_ROOT) with the path from git root to REPO_ROOT."""
+    git_root = Path(run_git(["rev-parse", "--show-toplevel"]))
+    prefix = REPO_ROOT.relative_to(git_root)
+    return str(prefix / rel_path)
+
+
+def verify_branch(target: str) -> bool:
+    try:
+        run_git(["rev-parse", "--abbrev-ref", "HEAD"])
+    except subprocess.CalledProcessError:
+        print("ERROR: not in a git repo")
+        return False
+
+    try:
+        run_git(["ls-tree", "-r", "--name-only", target])
+    except subprocess.CalledProcessError:
+        print(f"ERROR: branch '{target}' does not exist. Run --target {target} first.")
+        return False
+
+    all_pass = True
+
+    # Check QUESTION comments
+    q_checks = QUESTION_CHECKS.get(target, {})
+    for rel_path, expected_count in q_checks.items():
+        if expected_count == 0:
+            continue
+        try:
+            content = run_git(["show", f"{target}:{_git_path(rel_path)}"])
+        except subprocess.CalledProcessError:
+            print(f"  MISSING  {rel_path}")
+            all_pass = False
+            continue
+        found = len(_QUESTION_RE.findall(content))
+        filename = rel_path.split("/")[-1]
+        if found == expected_count:
+            print(f"  \033[32m✓\033[0m {filename:<20} — {found} QUESTION comment{'s' if found != 1 else ''} found")
+        else:
+            print(f"  \033[31m✗\033[0m {filename:<20} — expected {expected_count} QUESTION comments, found {found}")
+            all_pass = False
+
+    # Check TODO blocks stripped
+    todo_checks = TODO_CHECKS.get(target, {})
+    for rel_path, expected_tags in todo_checks.items():
+        try:
+            content = run_git(["show", f"{target}:{_git_path(rel_path)}"])
+        except subprocess.CalledProcessError:
+            print(f"  MISSING  {rel_path}")
+            all_pass = False
+            continue
+        filename = rel_path.split("/")[-1]
+        found_todos = len(_TODO_COMMENT_RE.findall(content))
+        still_has_solution = "##SOLUTION_START" in content
+        if found_todos == len(expected_tags) and not still_has_solution:
+            print(f"  \033[32m✓\033[0m {filename:<20} — {found_todos} TODO block{'s' if found_todos != 1 else ''} stripped")
+        else:
+            if still_has_solution:
+                print(f"  \033[31m✗\033[0m {filename:<20} — solution blocks still present (not stripped)")
+            else:
+                print(f"  \033[31m✗\033[0m {filename:<20} — expected {len(expected_tags)} TODO blocks, found {found_todos}")
+            all_pass = False
+
+    return all_pass
+
+
 def main() -> None:
     import argparse
 
     parser = argparse.ArgumentParser(description="Generate workshop session branches")
-    parser.add_argument("--target", choices=["session-1", "session-2"], required=True)
+    group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument("--target", choices=["session-1", "session-2"], help="Generate a session branch")
+    group.add_argument("--verify", choices=["session-1", "session-2"], help="Verify a session branch")
     args = parser.parse_args()
+
+    if args.verify:
+        print(f"Verifying branch: {args.verify}\n")
+        ok = verify_branch(args.verify)
+        print()
+        print("All checks passed." if ok else "Some checks failed.")
+        sys.exit(0 if ok else 1)
 
     target = args.target
     tags_to_strip = SESSION_TODO_TAGS[target]

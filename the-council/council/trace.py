@@ -34,6 +34,8 @@ def show_verdicts(results: list[IdeaResult]) -> None:
         table.add_column("Reason")
 
         for v in result.verdicts:
+            # ── QUESTION 1: Where does a KILL verdict become a red panel? Trace it back to the Verdict dataclass in models.py.
+            #    (Add your answer as a comment below this line)
             color = _VERDICT_COLORS.get(v.signal, "white")
             table.add_row(
                 v.perspective,
@@ -48,6 +50,9 @@ def show_verdicts(results: list[IdeaResult]) -> None:
         ))
 
 
+# ── QUESTION 2: What would you add to this trace to make a production system debuggable?
+#    Think: what information is missing that you'd want when something goes wrong at 2am.
+#    (Add your answer as a comment below this line)
 def show_round_summary(
     round_number: int,
     signal: RouteSignal,
@@ -105,6 +110,9 @@ def show_no_winner() -> None:
     ))
 
 
+# ── QUESTION 3: This is our mini LangFuse. What does the real LangFuse add that this doesn't?
+#    (Hint: persistence, search, cost tracking, latency per agent)
+#    (Add your answer as a comment below this line)
 def show_session_total(total_tokens: int, budget: int) -> None:
     color = "green" if total_tokens < budget * 0.8 else "yellow"
     console.print(Panel(

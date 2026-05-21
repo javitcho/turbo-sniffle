@@ -10,6 +10,8 @@ from .agents.pitch_writer import PitchWriterAgent
 from .models import CouncilSession, IdeaResult
 from . import trace
 
+# ── QUESTION 4: Where does the system enforce max 2 rounds? Is that the model's decision or the code's?
+#    (Add your answer as a comment below this line)
 _MAX_ROUNDS = 2
 _TOKEN_BUDGET = 50_000
 _SESSIONS_DIR = Path(__file__).parent.parent / "sessions"
@@ -37,6 +39,8 @@ def run(theme: str) -> CouncilSession:
 
     directive: str | None = None
 
+    # ── QUESTION 3: The Councillor doesn't know what round it's in. Find where round state lives. Who owns it?
+    #    (Add your answer as a comment below this line)
     for round_number in range(1, _MAX_ROUNDS + 1):
         trace.show_round_start(round_number, theme)
         round_tokens = 0
@@ -49,6 +53,9 @@ def run(theme: str) -> CouncilSession:
             break
 
         # Generate ideas
+        # ── QUESTION 5: What would change if all agents shared a single session object instead of receiving explicit inputs?
+        #    What would you gain? What would you lose?
+        #    (Add your answer as a comment below this line)
         ideas, gen_tokens = generator.generate(theme, directive)
         round_tokens += gen_tokens
         session.tokens_used += gen_tokens
@@ -62,7 +69,12 @@ def run(theme: str) -> CouncilSession:
             break
 
         # Evaluate ideas
+        # ── QUESTION 2: What does stop_reason tell you? What happens if you ignore it?
+        #    (Hint: look at base.py _call() — is stop_reason checked before this line uses the response?)
+        #    (Add your answer as a comment below this line)
         try:
+            # ── QUESTION 1: Where does the Councillor receive its input? Where does that input come from?
+            #    (Add your answer as a comment below this line)
             results, council_tokens = councillor.evaluate(ideas)
         except (ValueError, Exception) as e:
             trace.console.print(f"[red]Councillor error: {e}[/red]")
