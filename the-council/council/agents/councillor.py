@@ -40,43 +40,18 @@ Verdict definitions:
 class CouncillorAgent(BaseAgent):
 
     def _load_skills(self) -> str:
-        # ##SOLUTION_START: councillor_skill_loader##
-        parts = []
-        for skill_file in sorted(_SKILLS_DIR.glob("*.md")):
-            parts.append(skill_file.read_text())
-        return "\n\n---\n\n".join(parts)
-        # ##SOLUTION_END: councillor_skill_loader##
+        # TODO (implement): Read each file in _SKILLS_DIR, concatenate their contents, and return as a single string.
+        # Hint: _SKILLS_DIR points to council/skills/ — it contains budget.md, values.md, feasibility.md.
         return ""
 
     def _build_system_prompt(self) -> str:
         skills = self._load_skills()
-        # ##SOLUTION_START: councillor_system_prompt##
-        return "\n\n".join([_PERSONA_PLACEHOLDER, _BASE_INSTRUCTIONS, skills])
-        # ##SOLUTION_END: councillor_system_prompt##
+        # TODO (fill in): Write your Councillor's persona and instructions. What perspective does it bring? What output format does it enforce? Look at the skill files for context.
         return ""
 
     def _validate_output(self, data: dict) -> bool:
-        # ##SOLUTION_START: councillor_output_validator##
-        required_perspectives = {"budget", "values", "feasibility"}
-        valid_verdicts = {"PASS", "FLAG", "KILL"}
-        for idea_key in ("idea_1", "idea_2"):
-            if idea_key not in data:
-                return False
-            idea_data = data[idea_key]
-            if not isinstance(idea_data, dict):
-                return False
-            for perspective in required_perspectives:
-                if perspective not in idea_data:
-                    return False
-                entry = idea_data[perspective]
-                if not isinstance(entry, dict):
-                    return False
-                if "verdict" not in entry or "reason" not in entry:
-                    return False
-                if entry["verdict"] not in valid_verdicts:
-                    return False
-        return True
-        # ##SOLUTION_END: councillor_output_validator##
+        # TODO (implement): Check that the JSON contains an entry for each idea, and each entry has 'budget', 'values', and 'feasibility' keys, each with 'verdict' and 'reason'.
+        # Hint: Valid verdicts are PASS, FLAG, KILL. Return False on any structural problem.
         return True
 
     def evaluate(self, ideas: dict[str, str]) -> tuple[list[IdeaResult], int]:

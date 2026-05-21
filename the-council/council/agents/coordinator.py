@@ -14,13 +14,7 @@ class CoordinatorAgent(BaseAgent):
 
     def validate_input(self, theme: str) -> tuple[RouteSignal, int]:
         system_prompt = ""
-        # ##SOLUTION_START: coordinator_input_validator##
-        system_prompt = (
-            "You are an input validator. Determine if the given theme is coherent and suitable "
-            "for idea generation. Reject gibberish, offensive content, or themes with no clear "
-            "direction. Return only valid JSON: {\"valid\": true|false, \"reason\": \"<one sentence>\"}"
-        )
-        # ##SOLUTION_END: coordinator_input_validator##
+        # TODO (fill in): Write the prompt that asks the model to decide if the theme is a valid product idea space. Should return JSON: {valid: bool, reason: str}.
         raw, tokens = self._call(
             prompt=f"Theme: {theme}",
             system_prompt=system_prompt,
@@ -83,15 +77,7 @@ class CoordinatorAgent(BaseAgent):
         )
 
         system_prompt = ""
-        # ##SOLUTION_START: coordinator_aggregation##
-        system_prompt = (
-            "You are a ruthless but fair product strategist. Your job is to decide whether any idea "
-            "survived council scrutiny well enough to pitch. Use the verdict reasons, not just signal "
-            "counts — a well-reasoned FLAG may still advance if the other perspectives passed strongly. "
-            "On the final round, always surface the best survivor regardless of verdicts. "
-            "Return only valid JSON matching the schema exactly. No markdown, no prose."
-        )
-        # ##SOLUTION_END: coordinator_aggregation##
+        # TODO (fill in): Write the prompt that reasons over all Councillor verdicts and decides what to do. Pass it the ideas, their per-perspective verdicts with reasons, and the current round number.
 
         raw, tokens = self._call(
             prompt=user_msg,
@@ -103,27 +89,15 @@ class CoordinatorAgent(BaseAgent):
         action = "surface_best"
         winner_id = None
         directive = None
-        # ##SOLUTION_START: coordinator_output_parser##
-        action = data.get("action", "regenerate")
-        winner_id = data.get("winner_idea_id")
-        directive = data.get("directive")
-        # ##SOLUTION_END: coordinator_output_parser##
+        # TODO (implement): Parse the coordinator's JSON response into action, winner_id, and directive.
+        # Hint: Use data.get() with safe defaults. action, winner_id, and directive are already declared above with fallback values.
 
         winner = None
-        # ##SOLUTION_START: coordinator_routing##
-        if winner_id:
-            winner = next((r for r in results if r.idea_id == winner_id), None)
-        if winner is None and action in ("advance", "surface_best") and results:
-            winner = max(results, key=lambda r: r.score)
-        return RouteSignal(action=action, directive=directive, winner=winner), tokens
-        # ##SOLUTION_END: coordinator_routing##
+        # TODO (implement): Look up the winner IdeaResult by winner_id and return a RouteSignal. Fall back to the highest-scoring idea if winner_id is missing.
+        # Hint: Valid actions: 'advance', 'regenerate', 'surface_best'. winner_id is a string like 'idea_1' — find it in the results list.
         return RouteSignal(action="surface_best", winner=max(results, key=lambda r: r.score) if results else None), 0
 
     def check_token_budget(self, tokens_used: int, token_budget: int, estimated_cost: int = 500) -> None:
-        # ##SOLUTION_START: coordinator_token_budget##
-        if tokens_used + estimated_cost > token_budget:
-            raise BudgetExceeded(
-                f"Token budget exceeded: {tokens_used} used of {token_budget} limit."
-            )
-        # ##SOLUTION_END: coordinator_token_budget##
+        # TODO (implement): Raise BudgetExceeded if tokens_used + estimated_cost would exceed token_budget.
+        # Hint: BudgetExceeded is defined in this file. The 'return' below is the no-op fallback.
         return
