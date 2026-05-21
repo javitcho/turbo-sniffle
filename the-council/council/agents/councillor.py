@@ -1,6 +1,6 @@
 import json
-import os
 from pathlib import Path
+from google.genai import types
 from .base import BaseAgent
 from ..models import Verdict, IdeaResult
 
@@ -39,25 +39,24 @@ Verdict definitions:
 
 class CouncillorAgent(BaseAgent):
 
-    # ##SOLUTION_START: councillor_skill_loader##
-    def _load_skills(self) -> dict[str, str]:
-        skills = {}
-        for skill_file in _SKILLS_DIR.glob("*.md"):
-            skills[skill_file.stem] = skill_file.read_text()
-        return skills
-    # ##SOLUTION_END: councillor_skill_loader##
+    def _load_skills(self) -> str:
+        # ##SOLUTION_START: councillor_skill_loader##
+        parts = []
+        for skill_file in sorted(_SKILLS_DIR.glob("*.md")):
+            parts.append(skill_file.read_text())
+        return "\n\n---\n\n".join(parts)
+        # ##SOLUTION_END: councillor_skill_loader##
+        return ""
 
-    # ##SOLUTION_START: councillor_system_prompt##
     def _build_system_prompt(self) -> str:
         skills = self._load_skills()
-        sections = [_PERSONA_PLACEHOLDER, _BASE_INSTRUCTIONS]
-        for name, content in sorted(skills.items()):
-            sections.append(f"\n---\n## Perspective: {name.upper()}\n\n{content}")
-        return "\n\n".join(sections)
-    # ##SOLUTION_END: councillor_system_prompt##
+        # ##SOLUTION_START: councillor_system_prompt##
+        return "\n\n".join([_PERSONA_PLACEHOLDER, _BASE_INSTRUCTIONS, skills])
+        # ##SOLUTION_END: councillor_system_prompt##
+        return ""
 
-    # ##SOLUTION_START: councillor_output_validator##
     def _validate_output(self, data: dict) -> bool:
+        # ##SOLUTION_START: councillor_output_validator##
         required_perspectives = {"budget", "values", "feasibility"}
         valid_verdicts = {"PASS", "FLAG", "KILL"}
         for idea_key in ("idea_1", "idea_2"):
@@ -77,7 +76,8 @@ class CouncillorAgent(BaseAgent):
                 if entry["verdict"] not in valid_verdicts:
                     return False
         return True
-    # ##SOLUTION_END: councillor_output_validator##
+        # ##SOLUTION_END: councillor_output_validator##
+        return True
 
     def evaluate(self, ideas: dict[str, str]) -> tuple[list[IdeaResult], int]:
         system_prompt = self._build_system_prompt()
@@ -87,13 +87,17 @@ class CouncillorAgent(BaseAgent):
             f"idea_2: {ideas['idea_2']}"
         )
 
+        #grounding_tools = [types.Tool(google_search=types.GoogleSearch())]
         raw, tokens = self._call(
             prompt=user_msg,
             system_prompt=system_prompt,
             response_mime_type="application/json",
+            #tools=grounding_tools,
         )
 
         data = json.loads(raw)
+        if isinstance(data, list):
+            data = data[0]
 
         if not self._validate_output(data):
             raise ValueError(f"Councillor returned malformed output: {raw[:300]}")

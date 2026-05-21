@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-_RATE_LIMIT_SLEEP = 12  # seconds between calls to stay within 5 RPM
+_RATE_LIMIT_SLEEP = 4  # courtesy sleep between calls
 
 
 class BaseAgent:
@@ -19,12 +19,15 @@ class BaseAgent:
         prompt: str,
         system_prompt: str = "",
         response_mime_type: str | None = None,
+        tools: list | None = None,
     ) -> tuple[str, int]:
         config_kwargs: dict = {}
         if system_prompt:
             config_kwargs["system_instruction"] = system_prompt
         if response_mime_type:
             config_kwargs["response_mime_type"] = response_mime_type
+        if tools is not None:
+            config_kwargs["tools"] = tools
 
         config = types.GenerateContentConfig(**config_kwargs) if config_kwargs else None
 

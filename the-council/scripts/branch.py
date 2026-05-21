@@ -30,8 +30,92 @@ SESSION_TODO_TAGS = {
     },
 }
 
+# Per-tag TODO text emitted into the session branch in place of the solution block.
+# The source file already contains the fallback placeholder (return "", return True, etc.)
+# after the solution block, so the branch script only needs to insert the TODO comment.
+TODO_CONFIG = {
+    "councillor_skill_loader": {
+        "type": "implement",
+        "text": (
+            "Read each file in _SKILLS_DIR, concatenate their contents, "
+            "and return as a single string."
+        ),
+        "hint": (
+            "_SKILLS_DIR points to council/skills/ — "
+            "it contains budget.md, values.md, feasibility.md."
+        ),
+    },
+    "councillor_system_prompt": {
+        "type": "fill-in",
+        "text": (
+            "Write your Councillor's persona and instructions. "
+            "What perspective does it bring? What output format does it enforce? "
+            "Look at the skill files for context."
+        ),
+    },
+    "councillor_output_validator": {
+        "type": "implement",
+        "text": (
+            "Check that the JSON contains an entry for each idea, and each entry "
+            "has 'budget', 'values', and 'feasibility' keys, each with 'verdict' and 'reason'."
+        ),
+        "hint": "Valid verdicts are PASS, FLAG, KILL. Return False on any structural problem.",
+    },
+    "coordinator_input_validator": {
+        "type": "fill-in",
+        "text": (
+            "Write the prompt that asks the model to decide if the theme is a valid "
+            "product idea space. Should return JSON: {valid: bool, reason: str}."
+        ),
+    },
+    "coordinator_aggregation": {
+        "type": "fill-in",
+        "text": (
+            "Write the prompt that reasons over all Councillor verdicts and decides what to do. "
+            "Pass it the ideas, their per-perspective verdicts with reasons, and the current round number."
+        ),
+    },
+    "coordinator_output_parser": {
+        "type": "implement",
+        "text": "Parse the coordinator's JSON response into action, winner_id, and directive.",
+        "hint": (
+            "Use data.get() with safe defaults. "
+            "action, winner_id, and directive are already declared above with fallback values."
+        ),
+    },
+    "coordinator_routing": {
+        "type": "implement",
+        "text": (
+            "Look up the winner IdeaResult by winner_id and return a RouteSignal. "
+            "Fall back to the highest-scoring idea if winner_id is missing."
+        ),
+        "hint": (
+            "Valid actions: 'advance', 'regenerate', 'surface_best'. "
+            "winner_id is a string like 'idea_1' — find it in the results list."
+        ),
+    },
+    "coordinator_token_budget": {
+        "type": "implement",
+        "text": "Raise BudgetExceeded if tokens_used + estimated_cost would exceed token_budget.",
+        "hint": "BudgetExceeded is defined in this file. The 'return' below is the no-op fallback.",
+    },
+}
+
 _START_RE = re.compile(r"# ##SOLUTION_START: (\w+)##")
 _END_RE = re.compile(r"# ##SOLUTION_END: (\w+)##")
+
+
+def _todo_lines(tag: str, indent: str) -> list[str]:
+    config = TODO_CONFIG.get(tag, {})
+    todo_type = config.get("type", "implement")
+    text = config.get("text", f"Implement {tag}.")
+    hint = config.get("hint", "")
+
+    prefix = "fill in" if todo_type == "fill-in" else "implement"
+    lines = [f"{indent}# TODO ({prefix}): {text}\n"]
+    if hint:
+        lines.append(f"{indent}# Hint: {hint}\n")
+    return lines
 
 
 def strip_solutions(source: str, tags_to_strip: set[str]) -> str:
@@ -49,9 +133,8 @@ def strip_solutions(source: str, tags_to_strip: set[str]) -> str:
             if tag in tags_to_strip:
                 in_block = True
                 current_tag = tag
-                indent = len(line) - len(line.lstrip())
-                output.append(" " * indent + f"# TODO: {tag}\n")
-                output.append(" " * indent + "pass\n")
+                indent = " " * (len(line) - len(line.lstrip()))
+                output.extend(_todo_lines(tag, indent))
                 continue
 
         if end_match and in_block and end_match.group(1) == current_tag:
@@ -86,21 +169,18 @@ def main() -> None:
     target = args.target
     tags_to_strip = SESSION_TODO_TAGS[target]
 
-    # Ensure we're on main
     current_branch = run_git(["rev-parse", "--abbrev-ref", "HEAD"])
     if current_branch != "main":
         print(f"ERROR: must be on main branch, currently on {current_branch}")
         sys.exit(1)
 
-    # Create or reset the target branch
     try:
         run_git(["branch", "-D", target])
     except subprocess.CalledProcessError:
-        pass  # branch didn't exist yet
+        pass
 
     run_git(["checkout", "-b", target])
 
-    # Process Python files
     py_files = list(REPO_ROOT.glob("**/*.py"))
     modified = []
 
@@ -120,7 +200,6 @@ def main() -> None:
     else:
         print(f"No files modified for {target}.")
 
-    # Return to main
     run_git(["checkout", "main"])
     print(f"\nBack on main. Branch '{target}' is ready.")
 

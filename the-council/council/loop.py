@@ -76,8 +76,10 @@ def run(theme: str) -> CouncilSession:
         results = coordinator.parse_councillor_output(results)
 
         # Route
-        signal = coordinator.route(results, round_number, _MAX_ROUNDS)
-        trace.show_round_summary(round_number, signal, round_tokens)
+        signal, route_tokens = coordinator.route(results, round_number, _MAX_ROUNDS)
+        round_tokens += route_tokens
+        session.tokens_used += route_tokens
+        trace.show_round_summary(round_number, signal, round_tokens, results)
 
         round_record = {
             "round": round_number,

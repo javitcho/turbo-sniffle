@@ -48,7 +48,12 @@ def show_verdicts(results: list[IdeaResult]) -> None:
         ))
 
 
-def show_round_summary(round_number: int, signal: RouteSignal, tokens_used: int) -> None:
+def show_round_summary(
+    round_number: int,
+    signal: RouteSignal,
+    tokens_used: int,
+    all_results: list[IdeaResult],
+) -> None:
     action_display = {
         "advance": "[green]ADVANCE → Pitch Writer[/green]",
         "regenerate": "[yellow]REGENERATE → back to Generator[/yellow]",
@@ -56,8 +61,17 @@ def show_round_summary(round_number: int, signal: RouteSignal, tokens_used: int)
         "reject_input": "[red]REJECTED — invalid input[/red]",
     }.get(signal.action, signal.action)
 
-    lines = [f"Routing: {action_display}", f"Tokens this round: {tokens_used}"]
-    if signal.directive:
+    lines = [f"Routing: {action_display}"]
+
+    if signal.winner:
+        lines.append(f"  [green]✓ {signal.winner.idea_id.upper()} advances (score {signal.winner.score}/6)[/green]")
+    eliminated = [r for r in all_results if signal.winner is None or r.idea_id != signal.winner.idea_id]
+    for r in eliminated:
+        lines.append(f"  [red]✗ {r.idea_id.upper()} eliminated (score {r.score}/6)[/red]")
+
+    lines.append(f"Tokens this round: {tokens_used}")
+
+    if signal.directive and signal.action == "regenerate":
         lines.append(f"\nDirective: {signal.directive}")
 
     console.print(Panel(
